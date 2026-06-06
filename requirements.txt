@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+python-dotenv
+python-multipart
+pydantic
+numpy
+huggingface_hub
+
+langchain-community
+langchain-core
+langchain-openai
+
+pypdf
+
+faiss-cpu
