@@ -49,7 +49,7 @@ Answer:
     for chunk in llm.stream(prompt):
         if chunk.content:
             yield json.dumps({
-            "type": "sources",
+            "type": "content",
             "content": chunk.content
         }) + "\n"
 

@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuralDesk — AI Knowledge Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root {
+    --bg: #080c12;
+    --bg2: #0d1320;
+    --bg3: #111b2e;
+    --surface: #141f35;
+    --surface2: #1a2845;
+    --border: rgba(99,179,255,0.1);
+    --border2: rgba(99,179,255,0.2);
+    --accent: #3b8bff;
+    --accent2: #00d4ff;
+    --accent-glow: rgba(59,139,255,0.15);
+    --text: #e8f0ff;
+    --text2: #8ba3c7;
+    --text3: #4a6490;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Outfit', sans-serif;
+    --success: #00e5a0;
+    --warn: #ffb340;
+  }
+ 
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+ 
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+ 
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,139,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,139,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+ 
+  /* Ambient glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 { width: 400px; height: 400px; top: -100px; right: -100px; background: rgba(59,139,255,0.08); }
+  .orb2 { width: 300px; height: 300px; bottom: 0; left: -80px; background: rgba(0,212,255,0.05); }
+ 
+  /* Header */
+  .header {
+    position: relative;
+    z-index: 10;
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8,12,18,0.8);
+    backdrop-filter: blur(20px);
+    flex-shrink: 0;
+  }
+ 
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+ 
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+ 
+  .logo-icon::after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.9);
+    border-top-color: transparent;
+    animation: spin 3s linear infinite;
+  }
+ 
+  .logo-text {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--text);
+  }
+ 
+  .logo-text span {
+    color: var(--accent2);
+  }
+ 
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text3);
+  }
+ 
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 6px var(--success);
+    animation: pulse 2s ease-in-out infinite;
+  }
+ 
+  /* Main layout */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+  }
+ 
+  /* Sidebar */
+  .sidebar {
+    width: 280px;
+    border-right: 1px solid var(--border);
+    background: rgba(13,19,32,0.6);
+    backdrop-filter: blur(20px);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+ 
+  .sidebar-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+ 
+  .sidebar-title {
+    font-size: 10px;
+    font-family: var(--mono);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+ 
+  .new-chat-btn {
+    width: 100%;
+    padding: 9px 14px;
+    background: var(--accent-glow);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--accent2);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+  }
+ 
+  .new-chat-btn:hover {
+    background: rgba(59,139,255,0.2);
+    border-color: var(--accent);
+  }
+ 
+  .new-chat-btn svg { width: 14px; height: 14px; }
+ 
+  .sidebar-docs {
+    padding: 16px 20px;
+    flex: 1;
+    overflow-y: auto;
+  }
+ 
+  .docs-title {
+    font-size: 10px;
+    font-family: var(--mono);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 10px;
+  }
+ 
+  .doc-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin-bottom: 2px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+ 
+  .doc-item:hover { background: rgba(59,139,255,0.07); }
+ 
+  .doc-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 11px;
+  }
+ 
+  .doc-icon.blue { background: rgba(59,139,255,0.15); color: var(--accent); }
+  .doc-icon.cyan { background: rgba(0,212,255,0.1); color: var(--accent2); }
+  .doc-icon.green { background: rgba(0,229,160,0.1); color: var(--success); }
+  .doc-icon.amber { background: rgba(255,179,64,0.1); color: var(--warn); }
+ 
+  .doc-name {
+    font-size: 12px;
+    color: var(--text2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+ 
+  /* Chat area */
+  .chat-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+ 
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 0;
+    scroll-behavior: smooth;
+  }
+ 
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+ 
+  .message-wrapper {
+    padding: 0 28px;
+    max-width: 900px;
+    margin: 0 auto;
+    width: 100%;
+  }
+ 
+  .message {
+    margin-bottom: 24px;
+    animation: fadeUp 0.3s ease;
+  }
+ 
+  .message-user {
+    display: flex;
+    justify-content: flex-end;
+  }
+ 
+  .message-user .bubble {
+    max-width: 65%;
+    background: linear-gradient(135deg, rgba(59,139,255,0.2), rgba(0,212,255,0.1));
+    border: 1px solid rgba(59,139,255,0.3);
+    border-radius: 16px 16px 4px 16px;
+    padding: 12px 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+ 
+  .message-assistant {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+ 
+  .assistant-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(59,139,255,0.3), rgba(0,212,255,0.2));
+    border: 1px solid var(--border2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+  }
+ 
+  .message-assistant .content {
+    flex: 1;
+    min-width: 0;
+  }
+ 
+  .assistant-name {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--accent);
+    margin-bottom: 6px;
+    letter-spacing: 0.5px;
+  }
+ 
+  .assistant-text {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--text);
+  }
+ 
+  /* Markdown styles inside assistant message */
+  .assistant-text p { margin-bottom: 10px; }
+  .assistant-text p:last-child { margin-bottom: 0; }
+  .assistant-text ul, .assistant-text ol { padding-left: 20px; margin-bottom: 10px; }
+  .assistant-text li { margin-bottom: 4px; }
+  .assistant-text strong { color: var(--accent2); font-weight: 600; }
+  .assistant-text em { color: var(--text2); }
+  .assistant-text code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: rgba(59,139,255,0.1);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--accent2);
+  }
+  .assistant-text pre {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    margin: 10px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text2);
+  }
+  .assistant-text pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: inherit;
+    color: inherit;
+  }
+  .assistant-text h1, .assistant-text h2, .assistant-text h3 {
+    color: var(--text);
+    margin: 14px 0 8px;
+    font-weight: 600;
+  }
+  .assistant-text h1 { font-size: 18px; }
+  .assistant-text h2 { font-size: 16px; }
+  .assistant-text h3 { font-size: 14px; }
+  .assistant-text blockquote {
+    border-left: 3px solid var(--accent);
+    padding-left: 14px;
+    color: var(--text2);
+    margin: 10px 0;
+  }
+  .assistant-text a { color: var(--accent2); text-decoration: underline; }
+  .assistant-text table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+  .assistant-text th { background: var(--surface); color: var(--accent2); padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+  .assistant-text td { padding: 7px 12px; border: 1px solid var(--border); color: var(--text2); }
+  .assistant-text tr:nth-child(even) td { background: rgba(59,139,255,0.03); }
+ 
+  /* Sources card */
+  .sources-card {
+    margin-top: 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    animation: fadeUp 0.3s ease;
+  }
+ 
+  .sources-label {
+    font-size: 10px;
+    font-family: var(--mono);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+ 
+  .source-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: rgba(59,139,255,0.08);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text2);
+    margin: 3px;
+    cursor: default;
+  }
+ 
+  .source-chip .pg {
+    color: var(--accent2);
+    font-size: 10px;
+  }
+ 
+  /* Typing indicator */
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px 0;
+  }
+ 
+  .typing-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+ 
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+ 
+  /* Cursor blink */
+  .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 14px;
+    background: var(--accent2);
+    margin-left: 2px;
+    vertical-align: middle;
+    animation: blink 1s step-end infinite;
+  }
+ 
+  /* Input area */
+  .input-area {
+    padding: 16px 28px 20px;
+    background: rgba(8,12,18,0.7);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+ 
+  .input-wrapper {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+ 
+  .input-box {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 14px;
+    padding: 10px 12px 10px 16px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+ 
+  .input-box:focus-within {
+    border-color: rgba(59,139,255,0.5);
+    box-shadow: 0 0 0 3px rgba(59,139,255,0.08);
+  }
+ 
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    resize: none;
+    max-height: 120px;
+    min-height: 22px;
+    overflow-y: auto;
+  }
+ 
+  textarea::placeholder { color: var(--text3); }
+ 
+  .send-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: opacity 0.2s, transform 0.15s;
+  }
+ 
+  .send-btn:hover { opacity: 0.9; transform: scale(1.05); }
+  .send-btn:active { transform: scale(0.96); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+ 
+  .send-btn svg { width: 16px; height: 16px; color: white; }
+ 
+  .input-hint {
+    text-align: center;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    margin-top: 8px;
+  }
+ 
+  /* Welcome state */
+  .welcome {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 28px;
+    text-align: center;
+  }
+ 
+  .welcome-logo {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(59,139,255,0.2), rgba(0,212,255,0.1));
+    border: 1px solid var(--border2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+    position: relative;
+  }
+ 
+  .welcome-logo::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 17px;
+    background: linear-gradient(135deg, rgba(59,139,255,0.4), rgba(0,212,255,0.2));
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+ 
+  .welcome-logo:hover::before { opacity: 1; }
+ 
+  .welcome h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #e8f0ff 0%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+ 
+  .welcome p {
+    font-size: 14px;
+    color: var(--text2);
+    max-width: 420px;
+    line-height: 1.7;
+    margin-bottom: 32px;
+  }
+ 
+  .suggestions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+    max-width: 580px;
+  }
+ 
+  .suggestion {
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--text2);
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    line-height: 1.4;
+  }
+ 
+  .suggestion:hover {
+    background: var(--surface2);
+    border-color: var(--border2);
+    color: var(--text);
+    transform: translateY(-1px);
+  }
+ 
+  .suggestion-icon {
+    display: block;
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+ 
+  /* Error state */
+  .error-msg {
+    background: rgba(226,75,74,0.1);
+    border: 1px solid rgba(226,75,74,0.3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #f09595;
+    margin-top: 8px;
+  }
+ 
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+ 
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+ 
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+ 
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-5px); }
+  }
+ 
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+ 
+  /* Scrollbar */
+  .sidebar-docs::-webkit-scrollbar { width: 3px; }
+  .sidebar-docs::-webkit-scrollbar-track { background: transparent; }
+  .sidebar-docs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+ 
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .message-wrapper { padding: 0 16px; }
+    .input-area { padding: 12px 16px 16px; }
+    .welcome h1 { font-size: 22px; }
+    .suggestions { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+ 
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+ 
+<!-- Header -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon"></div>
+    <span class="logo-text">Neural<span>Desk</span></span>
+  </div>
+  <div class="header-status">
+    <div class="status-dot"></div>
+    <span>SYSTEM ONLINE</span>
+  </div>
+</header>
+ 
+<!-- Main -->
+<div class="main">
+ 
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <p class="sidebar-title">Workspace</p>
+      <button class="new-chat-btn" onclick="resetChat()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        New Session
+      </button>
+    </div>
+    <div class="sidebar-docs">
+      <p class="docs-title">Knowledge Base</p>
+      <div class="doc-item">
+        <div class="doc-icon blue">📄</div>
+        <span class="doc-name">company-documents.pdf</span>
+      </div>
+      <div class="doc-item">
+        <div class="doc-icon cyan">📋</div>
+        <span class="doc-name">company-policies.pdf</span>
+      </div>
+      <div class="doc-item">
+        <div class="doc-icon green">❓</div>
+        <span class="doc-name">faqs.pdf</span>
+      </div>
+      <div class="doc-item">
+        <div class="doc-icon amber">🗂️</div>
+        <span class="doc-name">internal-wiki.pdf</span>
+      </div>
+      <div class="doc-item">
+        <div class="doc-icon blue">📚</div>
+        <span class="doc-name">knowledge-base.pdf</span>
+      </div>
+      <div class="doc-item">
+        <div class="doc-icon cyan">🎓</div>
+        <span class="doc-name">training-manuals.pdf</span>
+      </div>
+      <div class="doc-item">
+        <div class="doc-icon green">🌐</div>
+        <span class="doc-name">website-content.pdf</span>
+      </div>
+    </div>
+  </aside>
+ 
+  <!-- Chat -->
+  <div class="chat-area">
+    <div class="messages" id="messages">
+ 
+      <!-- Welcome screen -->
+      <div class="welcome" id="welcome">
+        <div class="welcome-logo">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+            <circle cx="16" cy="16" r="7" stroke="#3b8bff" stroke-width="1.5"/>
+            <circle cx="16" cy="16" r="3" fill="#00d4ff"/>
+            <path d="M16 2v4M16 26v4M2 16h4M26 16h4" stroke="#3b8bff" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M6.34 6.34l2.83 2.83M22.83 22.83l2.83 2.83M22.83 9.17l2.83-2.83M6.34 25.66l2.83-2.83" stroke="rgba(59,139,255,0.4)" stroke-width="1" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1>NeuralDesk</h1>
+        <p>Your intelligent knowledge assistant. Ask anything about company policies, documentation, training materials, or internal guides.</p>
+        <div class="suggestions">
+          <button class="suggestion" onclick="sendSuggestion(this)">
+            <span class="suggestion-icon">🏠</span>
+            What is the remote work policy?
+          </button>
+          <button class="suggestion" onclick="sendSuggestion(this)">
+            <span class="suggestion-icon">🏥</span>
+            How do I apply for health benefits?
+          </button>
+          <button class="suggestion" onclick="sendSuggestion(this)">
+            <span class="suggestion-icon">🚀</span>
+            What's the onboarding process for new hires?
+          </button>
+          <button class="suggestion" onclick="sendSuggestion(this)">
+            <span class="suggestion-icon">📊</span>
+            What are the performance review criteria?
+          </button>
+        </div>
+      </div>
+ 
+    </div>
+ 
+    <!-- Input -->
+    <div class="input-area">
+      <div class="input-wrapper">
+        <div class="input-box">
+          <textarea
+            id="input"
+            placeholder="Ask about company policies, documentation, FAQs…"
+            rows="1"
+            onkeydown="handleKeyDown(event)"
+            oninput="autoResize(this)"
+          ></textarea>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Send">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+            </svg>
+          </button>
+        </div>
+        <p class="input-hint">Enter to send · Shift+Enter for new line · Powered by RAG + OpenRouter</p>
+      </div>
+    </div>
+  </div>
+ 
+</div>
+ 
+<script>
+const API = 'https://neuraldesk-ph1i.onrender.com';
+let isStreaming = false;
+ 
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+ 
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+ 
+function handleKeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+ 
+function sendSuggestion(btn) {
+  const text = btn.innerText.trim().replace(/^[^\s]+\s/, '');
+  inputEl.value = text;
+  sendMessage();
+}
+ 
+function resetChat() {
+  document.getElementById('welcome').style.display = 'flex';
+  const msgs = messagesEl.querySelectorAll('.message');
+  msgs.forEach(m => m.remove());
+}
+ 
+function scrollToBottom() {
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+ 
+function createMessageWrapper(html) {
+  const wrap = document.createElement('div');
+  wrap.className = 'message-wrapper';
+  wrap.innerHTML = html;
+  return wrap;
+}
+ 
+function appendUserMessage(text) {
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.style.display = 'none';
+ 
+  const wrap = createMessageWrapper(`
+    <div class="message message-user">
+      <div class="bubble">${escapeHtml(text)}</div>
+    </div>
+  `);
+  messagesEl.appendChild(wrap);
+  scrollToBottom();
+}
+ 
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+ 
+function appendAssistantMessage() {
+  const textEl = document.createElement('div');
+  textEl.className = 'assistant-text';
+  textEl.innerHTML = `
+    <div class="typing-indicator">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>`;
+
+  const wrap = createMessageWrapper(`
+    <div class="message message-assistant">
+      <div class="assistant-avatar">⚡</div>
+      <div class="content">
+        <div class="assistant-name">NEURALDESK · AI</div>
+      </div>
+    </div>
+  `);
+  const contentDiv = wrap.querySelector('.content');
+  contentDiv.appendChild(textEl);
+  messagesEl.appendChild(wrap);
+  scrollToBottom();
+  return textEl;
+}
+ 
+function renderSources(sources) {
+  if (!sources || sources.length === 0) return '';
+  const chips = sources.map(s => {
+    const label = s.preview ? s.preview.substring(0, 30) + '…' : `Source ${s.index}`;
+    return `<span class="source-chip">${escapeHtml(label)}</span>`;
+  }).join('');
+  return `<div class="sources-card"><div class="sources-label">Sources</div><div>${chips}</div></div>`;
+}
+ 
+async function sendMessage() {
+  const question = inputEl.value.trim();
+  if (!question || isStreaming) return;
+ 
+  isStreaming = true;
+  sendBtn.disabled = true;
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+ 
+  appendUserMessage(question);
+  const textEl = appendAssistantMessage();
+ 
+  let rawText = '';
+  let sourcesHtml = '';
+  let started = false;
+  let cursorEl = null;
+  let buffer = '';
+
+  try {
+    const res = await fetch(`${API}/chat/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+
+    function processLine(line) {
+      let parsed;
+      try { parsed = JSON.parse(line); } catch { return; }
+
+      if (parsed.type === 'sources' && parsed.sources) {
+        sourcesHtml = renderSources(parsed.sources);
+      }
+
+      if (parsed.type === 'content') {
+        if (!started) {
+          textEl.innerHTML = '';
+          cursorEl = document.createElement('span');
+          cursorEl.className = 'cursor';
+          textEl.appendChild(cursorEl);
+          started = true;
+        }
+        rawText += parsed.content;
+        const rendered = marked.parse(rawText);
+        textEl.innerHTML = rendered;
+        cursorEl = document.createElement('span');
+        cursorEl.className = 'cursor';
+        textEl.appendChild(cursorEl);
+        scrollToBottom();
+      }
+
+      if (parsed.type === 'done') {
+        if (cursorEl) cursorEl.remove();
+        textEl.innerHTML = marked.parse(rawText);
+        if (sourcesHtml) {
+          const sourcesWrap = document.createElement('div');
+          sourcesWrap.innerHTML = sourcesHtml;
+          textEl.parentElement.appendChild(sourcesWrap);
+        }
+        scrollToBottom();
+      }
+    }
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed) processLine(trimmed);
+      }
+    }
+
+    if (buffer.trim()) processLine(buffer.trim());
+
+    if (cursorEl && cursorEl.parentNode) cursorEl.remove();
+    if (rawText) textEl.innerHTML = marked.parse(rawText);
+ 
+  } catch (err) {
+    textEl.innerHTML = `<div class="error-msg">⚠ Connection error: ${escapeHtml(err.message)}. Please check the server and try again.</div>`;
+  }
+ 
+  isStreaming = false;
+  sendBtn.disabled = false;
+  inputEl.focus();
+  scrollToBottom();
+}
+ 
+// Marked config
+marked.setOptions({
+  breaks: true,
+  gfm: true
+});
+ 
+// Focus input on load
+inputEl.focus();
+</script>
+</body>
+</html>
